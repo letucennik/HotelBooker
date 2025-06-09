@@ -9,6 +9,7 @@ import org.hotel.booker.repository.HotelRepository;
 import org.hotel.booker.repository.RoomRepository;
 import org.hotel.booker.repository.RoomTypeRepository;
 import org.hotel.booker.service.HotelService;
+import org.hotel.booker.service.RoomAvailabilityService;
 import org.hotel.booker.service.exception.NotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -29,6 +30,7 @@ public class HotelServiceImpl implements HotelService {
     private final RoomRepository roomRepository;
     private final RoomTypeRepository roomTypeRepository;
     private final BookingRepository bookingRepository;
+    private final RoomAvailabilityService availabilityService;
 
     @Override
     @Transactional
@@ -77,6 +79,7 @@ public class HotelServiceImpl implements HotelService {
             roomRepository.deleteAll(roomsToDelete);
         }
         roomTypeRepository.deleteAllByHotelId(id);
+        availabilityService.deleteAvailabilityForHotel(id);
         hotelRepository.deleteById(id);
     }
 
