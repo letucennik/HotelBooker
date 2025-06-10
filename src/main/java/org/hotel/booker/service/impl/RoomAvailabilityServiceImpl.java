@@ -37,7 +37,7 @@ public class RoomAvailabilityServiceImpl implements RoomAvailabilityService {
             availability.setBookedCount(0);
             availabilityList.add(availability);
         }
-        mongoTemplate.insert(availabilityList);
+        mongoTemplate.insertAll(availabilityList);
     }
 
     @Override
@@ -52,11 +52,11 @@ public class RoomAvailabilityServiceImpl implements RoomAvailabilityService {
     }
 
     @Override
-    public void changeTotalCountForRoomType(String roomTypeId, int totalCount) {
-        if (totalCount == 0) return;
+    public void changeTotalCountForRoomType(String roomTypeId, int delta) {
+        if (delta == 0) return;
 
         Query query = new Query(Criteria.where("roomTypeId").is(roomTypeId));
-        Update update = new Update().inc("totalCount", totalCount);
+        Update update = new Update().inc("totalCount", delta);
         mongoTemplate.updateMulti(query, update, RoomAvailability.class);
     }
 

@@ -8,7 +8,7 @@ public interface RoomAvailabilityService {
 
     void deleteAvailabilityForHotel(String hotelId);
 
-    void changeTotalCountForRoomType(String roomTypeId, int totalCount);
+    void changeTotalCountForRoomType(String roomTypeId, int delta);
 
     void ensureAvailabilityExistsForFuture();
 }

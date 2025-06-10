@@ -16,7 +16,10 @@ public class Booking {
     private String id;
 
     @Indexed
-    private String roomId;
+    private String roomTypeId;
+
+    @Indexed
+    private String hotelId;
 
     @Indexed
     private String userId;
