@@ -58,7 +58,6 @@ public class HotelServiceImpl implements HotelService {
     @Transactional
     public Hotel updateHotel(String id, Hotel hotelDetails) {
         Hotel hotelToUpdate = getHotelById(id);
-
         hotelToUpdate.setName(hotelDetails.getName());
         hotelToUpdate.setAddress(hotelDetails.getAddress());
         hotelToUpdate.setDescription(hotelDetails.getDescription());

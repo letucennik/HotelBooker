@@ -1,8 +1,6 @@
 package org.hotel.booker.service.impl;
 
-import com.mongodb.client.result.UpdateResult;
 import lombok.RequiredArgsConstructor;
-import org.bson.Document;
 import org.hotel.booker.model.Booking;
 import org.hotel.booker.model.BookingStatus;
 import org.hotel.booker.model.RoomAvailability;
@@ -25,7 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -45,38 +42,27 @@ public class BookingServiceImpl implements BookingService {
         if (daysToBook <= 0) {
             throw new IllegalArgumentException("Check-out date must be after check-in date.");
         }
-        boolean success = tryToBookAvailableSlots(roomTypeId, checkInDate, checkOutDate, daysToBook);
-        if (success) {
-            RoomType roomType = roomTypeRepository.findById(roomTypeId).orElseThrow(() -> new NotFoundException("RoomType not found: " + roomTypeId));
-            Booking booking = new Booking();
-            booking.setUserId(userId);
-            booking.setHotelId(roomType.getHotelId());
-            booking.setRoomTypeId(roomTypeId);
-            booking.setCheckInDate(checkInDate);
-            booking.setCheckOutDate(checkOutDate);
-            booking.setStatus(BookingStatus.CONFIRMED);
-            booking.setFinalCost(roomType.getBaseCost().multiply(java.math.BigDecimal.valueOf(daysToBook)));
-            return bookingRepository.save(booking);
-        } else {
-            throw new BookingFailedException("Failed to book room. It might have been booked by someone else.");
+        if (!isRoomTypeAvailable(roomTypeId, checkInDate, checkOutDate)) {
+            throw new BookingFailedException("Failed to book room. Not enough availability for the selected dates.");
         }
-    }
 
-    private boolean tryToBookAvailableSlots(String roomTypeId, LocalDate checkInDate, LocalDate checkOutDate, long daysToBook) {
-        Query query = Query.query(Criteria.where("roomTypeId").is(roomTypeId).and("date").gte(checkInDate).lt(checkOutDate).and("$expr").is(new Document("$lt", List.of("$bookedCount", new Document("$multiply", List.of("$totalCount", OVERBOOKING_FACTOR))))));
+        Query updateQuery = Query.query(Criteria.where("roomTypeId").is(roomTypeId)
+                .and("date").gte(checkInDate).lt(checkOutDate));
         Update update = new Update().inc("bookedCount", 1);
-        UpdateResult result = mongoTemplate.updateMulti(query, update, RoomAvailability.class);
+        mongoTemplate.updateMulti(updateQuery, update, RoomAvailability.class);
+        RoomType roomType = roomTypeRepository.findById(roomTypeId)
+                .orElseThrow(() -> new NotFoundException("RoomType not found: " + roomTypeId));
 
-        if (result.getModifiedCount() == daysToBook) {
-            return true;
-        } else {
-            if (result.getModifiedCount() > 0) {
-                Query rollbackQuery = new Query(Criteria.where("roomTypeId").is(roomTypeId).and("date").gte(checkInDate).lt(checkOutDate));
-                Update rollbackUpdate = new Update().inc("bookedCount", -1);
-                mongoTemplate.updateMulti(rollbackQuery, rollbackUpdate, RoomAvailability.class);
-            }
-            return false;
-        }
+        Booking booking = new Booking();
+        booking.setUserId(userId);
+        booking.setHotelId(roomType.getHotelId());
+        booking.setRoomTypeId(roomTypeId);
+        booking.setCheckInDate(checkInDate);
+        booking.setCheckOutDate(checkOutDate);
+        booking.setStatus(BookingStatus.CONFIRMED);
+        booking.setFinalCost(roomType.getBaseCost().multiply(java.math.BigDecimal.valueOf(daysToBook)));
+
+        return bookingRepository.save(booking);
     }
 
     @Override
@@ -112,9 +98,8 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     public boolean isRoomTypeAvailable(String roomTypeId, LocalDate startDate, LocalDate endDate) {
-        List<RoomAvailability> availabilityList = availabilityRepository.findByRoomTypeIdAndDateBetween(roomTypeId, startDate, endDate.minusDays(1));
         long daysInRange = ChronoUnit.DAYS.between(startDate, endDate);
-        if (availabilityList.size() != daysInRange) return false;
-        return availabilityList.stream().allMatch(ra -> ra.getBookedCount() < ra.getTotalCount() * OVERBOOKING_FACTOR);
+        if (daysInRange <= 0) return false;
+        return !availabilityRepository.existsFullyBookedDayInDateRange(roomTypeId, startDate, endDate, OVERBOOKING_FACTOR);
     }
 }

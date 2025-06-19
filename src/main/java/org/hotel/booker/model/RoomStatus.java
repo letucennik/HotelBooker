@@ -4,5 +4,5 @@ import lombok.Getter;
 
 @Getter
 public enum RoomStatus {
-    AVAILABLE, OUT_OF_SERVICE, CLEANING
+    AVAILABLE, OUT_OF_SERVICE, CLEANING, DELETED
 }
