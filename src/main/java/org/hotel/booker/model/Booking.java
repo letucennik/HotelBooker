@@ -30,6 +30,8 @@ public class Booking {
     @Indexed
     private LocalDate checkOutDate;
 
+    private String roomId;
+
     private BookingStatus status;
 
     private BigDecimal finalCost;

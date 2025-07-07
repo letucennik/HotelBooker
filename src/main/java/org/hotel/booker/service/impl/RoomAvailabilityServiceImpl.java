@@ -65,4 +65,18 @@ public class RoomAvailabilityServiceImpl implements RoomAvailabilityService {
     public void ensureAvailabilityExistsForFuture() {
         System.out.println("Running scheduled job to ensure future availability...");
     }
+
+    @Override
+    public List<RoomAvailability> getAvailabilityForRange(String roomTypeId, LocalDate startDate, LocalDate endDate) {
+        // Просто делегируем вызов репозиторию
+        return roomAvailabilityRepository.findByRoomTypeIdAndDateBetween(roomTypeId, startDate, endDate);
+    }
+
+    @Override
+    public boolean isPeriodFullyBooked(String roomTypeId, LocalDate startDate, LocalDate endDate) {
+        // Делегируем вызов репозиторию. Фактор овербукинга здесь не нужен,
+        // поэтому ставим 1.0 (т.е. 100% загрузка).
+        // Метод в репозитории ищет дни, где bookedCount >= totalCount.
+        return roomAvailabilityRepository.existsFullyBookedDayInDateRange(roomTypeId, startDate, endDate, 1.0);
+    }
 }
