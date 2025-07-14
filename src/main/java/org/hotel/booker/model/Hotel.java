@@ -19,4 +19,6 @@ public class Hotel {
     private String address;
 
     private String description;
+
+    private HotelStatus status;
 }

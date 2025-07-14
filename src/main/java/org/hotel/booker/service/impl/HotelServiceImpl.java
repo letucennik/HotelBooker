@@ -2,6 +2,7 @@ package org.hotel.booker.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.hotel.booker.model.Hotel;
+import org.hotel.booker.model.HotelStatus;
 import org.hotel.booker.model.Room;
 import org.hotel.booker.model.RoomType;
 import org.hotel.booker.repository.BookingRepository;
@@ -40,18 +41,24 @@ public class HotelServiceImpl implements HotelService {
 
     @Override
     public Hotel getHotelById(String id) {
-        return hotelRepository.findById(id).orElseThrow(() -> new NotFoundException(HOTEL_NOT_FOUND + id));
+        Hotel hotel = hotelRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException(HOTEL_NOT_FOUND + id));
+        if (hotel.getStatus() == HotelStatus.DELETED) {
+            throw new NotFoundException(HOTEL_NOT_FOUND + id);
+        }
+        return hotel;
     }
 
     @Override
     public Page<Hotel> getAllHotels(Pageable pageable) {
-        return hotelRepository.findAll(pageable);
+        return hotelRepository.findAllByStatus(HotelStatus.ACTIVE, pageable);
     }
 
     @Override
     public Page<Hotel> searchHotels(String query, Pageable pageable) {
         TextCriteria textCriteria = TextCriteria.forDefaultLanguage().matchingAny(query);
-        return hotelRepository.findAllBy(textCriteria, pageable);
+        // Возвращаем только АКТИВНЫЕ отели
+        return hotelRepository.findAllByStatusAnd(HotelStatus.ACTIVE, textCriteria, pageable);
     }
 
     @Override
@@ -68,18 +75,11 @@ public class HotelServiceImpl implements HotelService {
     @Override
     @Transactional
     public void deleteHotel(String id) {
-        if (!hotelRepository.existsById(id)) {
-            throw new NotFoundException(HOTEL_NOT_FOUND + id);
-        }
-        List<Room> roomsToDelete = roomRepository.findAllByHotelId(id);
-        if (!roomsToDelete.isEmpty()) {
-            List<String> roomIdsToDelete = roomsToDelete.stream().map(Room::getId).toList();
-            bookingRepository.deleteAllByRoomIdIn(roomIdsToDelete);
-            roomRepository.deleteAll(roomsToDelete);
-        }
-        roomTypeRepository.deleteAllByHotelId(id);
-        availabilityService.deleteAvailabilityForHotel(id);
-        hotelRepository.deleteById(id);
+        Hotel hotel = hotelRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException(HOTEL_NOT_FOUND + id));
+
+        hotel.setStatus(HotelStatus.DELETED);
+        hotelRepository.save(hotel);
     }
 
     @Override
