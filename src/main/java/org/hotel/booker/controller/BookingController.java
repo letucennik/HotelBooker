@@ -8,12 +8,9 @@ import org.hotel.booker.service.exception.PermissionDeniedException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
-
-import javax.validation.Valid;
-import java.net.URI;
 
 /**
  * REST контроллер для управления бронированиями.
@@ -33,25 +30,28 @@ public class BookingController {
      * @return Ответ 201 Created с созданным бронированием.
      */
     @PostMapping
-    public ResponseEntity<Booking> createBooking(@Valid @RequestBody CreateBookingRequest request) {
-        // В реальном приложении ID пользователя берется из Security Context.
-        // Здесь мы его симулируем.
-        String currentUserId = getCurrentUserId();
+    public ResponseEntity<Booking> createBooking(
+            // Представим, что userId мы получаем из токена аутентификации
+            // @AuthenticationPrincipal UserPrincipal principal,
 
-        Booking newBooking = bookingService.createBooking(
-                currentUserId,
-                request.getRoomTypeId(),
-                request.getCheckInDate(),
-                request.getCheckOutDate()
+            // Ключ идемпотентности принимаем из заголовка
+            @RequestHeader(value = "X-Idempotency-Key", required = true) String idempotencyKey,
+
+            // Данные для бронирования передаем в теле запроса
+            @RequestBody CreateBookingRequest bookingRequest) {
+
+        // String userId = principal.getId(); // Пример получения userId
+        String userId = "temp-user-id"; // Временная заглушка
+
+        Booking booking = bookingService.createBooking(
+                userId,
+                bookingRequest.getRoomTypeId(),
+                bookingRequest.getCheckInDate(),
+                bookingRequest.getCheckOutDate(),
+                idempotencyKey // <-- Передаем ключ в сервис
         );
 
-        URI location = ServletUriComponentsBuilder
-                .fromCurrentRequest()
-                .path("/{id}")
-                .buildAndExpand(newBooking.getId())
-                .toUri();
-
-        return ResponseEntity.created(location).body(newBooking);
+        return new ResponseEntity<>(booking, HttpStatus.CREATED);
     }
 
     /**

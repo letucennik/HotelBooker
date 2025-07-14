@@ -30,6 +30,9 @@ public class Booking {
     @Indexed
     private LocalDate checkOutDate;
 
+    @Indexed(name = "idempotency_key_idx", unique = true, sparse = true)
+    private String idempotencyKey;
+
     private String roomId;
 
     private BookingStatus status;

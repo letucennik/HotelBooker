@@ -1,6 +1,9 @@
 package org.hotel.booker.service.impl;
 
+import com.mongodb.DuplicateKeyException;
+import com.mongodb.client.result.UpdateResult;
 import lombok.RequiredArgsConstructor;
+import org.bson.Document;
 import org.hotel.booker.model.Booking;
 import org.hotel.booker.model.BookingStatus;
 import org.hotel.booker.model.RoomAvailability;
@@ -15,6 +18,7 @@ import org.hotel.booker.service.exception.PermissionDeniedException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.BasicQuery;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
@@ -22,7 +26,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -37,23 +44,42 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     @Transactional
-    public Booking createBooking(String userId, String roomTypeId, LocalDate checkInDate, LocalDate checkOutDate) {
+    public Booking createBooking(String userId, String roomTypeId, LocalDate checkInDate, LocalDate checkOutDate, String idempotencyKey) {
+        Optional<Booking> existingBooking = bookingRepository.findByIdempotencyKey(idempotencyKey);
+        if (existingBooking.isPresent()) {
+            System.out.println("DEBUG: Idempotency key found, returning existing booking.");
+            return existingBooking.get();
+        }
         long daysToBook = ChronoUnit.DAYS.between(checkInDate, checkOutDate);
         if (daysToBook <= 0) {
             throw new IllegalArgumentException("Check-out date must be after check-in date.");
         }
-        if (!isRoomTypeAvailable(roomTypeId, checkInDate, checkOutDate)) {
-            throw new BookingFailedException("Failed to book room. Not enough availability for the selected dates.");
-        }
 
-        Query updateQuery = Query.query(Criteria.where("roomTypeId").is(roomTypeId)
-                .and("date").gte(checkInDate).lt(checkOutDate));
-        Update update = new Update().inc("bookedCount", 1);
-        mongoTemplate.updateMulti(updateQuery, update, RoomAvailability.class);
         RoomType roomType = roomTypeRepository.findById(roomTypeId)
                 .orElseThrow(() -> new NotFoundException("RoomType not found: " + roomTypeId));
 
+        Document atomicFilter = buildAtomicAvailabilityFilter(roomTypeId, checkInDate, checkOutDate);
+        Query atomicQuery = new BasicQuery(atomicFilter);
+
+        Update updateOperation = new Update().inc("bookedCount", 1);
+
+        UpdateResult updateResult = mongoTemplate.updateMulti(atomicQuery, updateOperation, RoomAvailability.class);
+        if (updateResult.getModifiedCount() < daysToBook) {
+            String rollbackJsonQuery = String.format(
+                    "{ 'roomTypeId': '%s', 'date': { '$gte': ISODate('%s'), '$lt': ISODate('%s') } }",
+                    roomTypeId,
+                    checkInDate.format(DateTimeFormatter.ISO_LOCAL_DATE),
+                    checkOutDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
+            );
+            Query rollbackQuery = new BasicQuery(rollbackJsonQuery);
+            Update rollbackUpdate = new Update().inc("bookedCount", -1);
+            mongoTemplate.updateMulti(rollbackQuery, rollbackUpdate, RoomAvailability.class);
+
+            throw new BookingFailedException("Failed to book room. Not enough availability for one or more of the selected dates.");
+        }
+        
         Booking booking = new Booking();
+        booking.setIdempotencyKey(idempotencyKey);
         booking.setUserId(userId);
         booking.setHotelId(roomType.getHotelId());
         booking.setRoomTypeId(roomTypeId);
@@ -62,7 +88,25 @@ public class BookingServiceImpl implements BookingService {
         booking.setStatus(BookingStatus.CONFIRMED);
         booking.setFinalCost(roomType.getBaseCost().multiply(java.math.BigDecimal.valueOf(daysToBook)));
 
-        return bookingRepository.save(booking);
+        try {
+            return bookingRepository.save(booking);
+        } catch (DuplicateKeyException e) {
+            System.out.println("DEBUG: Caught DuplicateKeyException, retrying findByIdempotencyKey.");
+            return bookingRepository.findByIdempotencyKey(idempotencyKey)
+                    .orElseThrow(() -> new IllegalStateException("Booking should exist but not found after duplicate key exception. This should not happen."));
+        }
+    }
+
+    private Document buildAtomicAvailabilityFilter(String roomTypeId, LocalDate checkIn, LocalDate checkOut) {
+        Document filter = new Document("roomTypeId", roomTypeId);
+        filter.append("date", new Document("$gte", checkIn).append("$lt", checkOut));
+        filter.append("$expr",
+                new Document("$gte", Arrays.asList(
+                        new Document("$multiply", Arrays.asList("$totalCount", OVERBOOKING_FACTOR)),
+                        new Document("$add", Arrays.asList("$bookedCount", 1))
+                ))
+        );
+        return filter;
     }
 
     @Override

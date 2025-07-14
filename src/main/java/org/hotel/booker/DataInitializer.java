@@ -70,7 +70,7 @@ public class DataInitializer implements CommandLineRunner {
 
         // --- Создаем тестовое бронирование ---
         LocalDate today = LocalDate.now();
-        bookingService.createBooking("user-123-mock", standardType.getId(), today.plusDays(10), today.plusDays(12));
+        bookingService.createBooking("user-123-mock", standardType.getId(), today.plusDays(10), today.plusDays(12), "123");
         log.info("Создано тестовое бронирование для user-123-mock");
 
         // --- Создаем бронирование для другого юзера, чтобы проверить разграничение прав ---

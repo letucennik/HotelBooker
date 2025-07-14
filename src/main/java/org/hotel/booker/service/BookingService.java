@@ -8,7 +8,7 @@ import java.time.LocalDate;
 
 public interface BookingService {
 
-    Booking createBooking(String userId, String roomTypeId, LocalDate checkInDate, LocalDate checkOutDate);
+    Booking createBooking(String userId, String roomTypeId, LocalDate checkInDate, LocalDate checkOutDate, String idempotencyKey);
 
     void cancelBooking(String bookingId, String userId);
 

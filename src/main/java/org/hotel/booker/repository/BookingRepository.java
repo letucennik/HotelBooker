@@ -6,6 +6,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface BookingRepository extends MongoRepository<Booking, String> {
 
@@ -14,4 +15,6 @@ public interface BookingRepository extends MongoRepository<Booking, String> {
     Page<Booking> findAllByUserId(String userId, Pageable pageable);
 
     void deleteAllByRoomIdIn(List<String> roomIds);
+
+    Optional<Booking> findByIdempotencyKey(String idempotencyKey);
 }
