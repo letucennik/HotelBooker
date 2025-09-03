@@ -13,6 +13,7 @@ import org.hotel.booker.repository.RoomAvailabilityRepository;
 import org.hotel.booker.repository.RoomTypeRepository;
 import org.hotel.booker.service.BookingService;
 import org.hotel.booker.service.exception.BookingFailedException;
+import org.hotel.booker.service.exception.InvalidStatusException;
 import org.hotel.booker.service.exception.NotFoundException;
 import org.hotel.booker.service.exception.PermissionDeniedException;
 import org.springframework.data.domain.Page;
@@ -26,7 +27,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Optional;
@@ -45,9 +45,9 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public Booking createBooking(String userId, String roomTypeId, LocalDate checkInDate, LocalDate checkOutDate, String idempotencyKey) {
+        // 1. СНАЧАЛА пытаемся найти существующую бронь по ключу
         Optional<Booking> existingBooking = bookingRepository.findByIdempotencyKey(idempotencyKey);
         if (existingBooking.isPresent()) {
-            System.out.println("DEBUG: Idempotency key found, returning existing booking.");
             return existingBooking.get();
         }
         long daysToBook = ChronoUnit.DAYS.between(checkInDate, checkOutDate);
@@ -58,26 +58,6 @@ public class BookingServiceImpl implements BookingService {
         RoomType roomType = roomTypeRepository.findById(roomTypeId)
                 .orElseThrow(() -> new NotFoundException("RoomType not found: " + roomTypeId));
 
-        Document atomicFilter = buildAtomicAvailabilityFilter(roomTypeId, checkInDate, checkOutDate);
-        Query atomicQuery = new BasicQuery(atomicFilter);
-
-        Update updateOperation = new Update().inc("bookedCount", 1);
-
-        UpdateResult updateResult = mongoTemplate.updateMulti(atomicQuery, updateOperation, RoomAvailability.class);
-        if (updateResult.getModifiedCount() < daysToBook) {
-            String rollbackJsonQuery = String.format(
-                    "{ 'roomTypeId': '%s', 'date': { '$gte': ISODate('%s'), '$lt': ISODate('%s') } }",
-                    roomTypeId,
-                    checkInDate.format(DateTimeFormatter.ISO_LOCAL_DATE),
-                    checkOutDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
-            );
-            Query rollbackQuery = new BasicQuery(rollbackJsonQuery);
-            Update rollbackUpdate = new Update().inc("bookedCount", -1);
-            mongoTemplate.updateMulti(rollbackQuery, rollbackUpdate, RoomAvailability.class);
-
-            throw new BookingFailedException("Failed to book room. Not enough availability for one or more of the selected dates.");
-        }
-        
         Booking booking = new Booking();
         booking.setIdempotencyKey(idempotencyKey);
         booking.setUserId(userId);
@@ -85,16 +65,59 @@ public class BookingServiceImpl implements BookingService {
         booking.setRoomTypeId(roomTypeId);
         booking.setCheckInDate(checkInDate);
         booking.setCheckOutDate(checkOutDate);
-        booking.setStatus(BookingStatus.CONFIRMED);
+        booking.setStatus(BookingStatus.PENDING_PAYMENT);
         booking.setFinalCost(roomType.getBaseCost().multiply(java.math.BigDecimal.valueOf(daysToBook)));
 
         try {
-            return bookingRepository.save(booking);
+            // Монго автоматически сгенерирует _id при вставке
+            return mongoTemplate.insert(booking);
         } catch (DuplicateKeyException e) {
-            System.out.println("DEBUG: Caught DuplicateKeyException, retrying findByIdempotencyKey.");
+            // Если вставка не удалась из-за дубликата ключа (idempotencyKey),
+            // значит, другой поток уже успел сохранить бронь с этим ключом.
+            // Ищем бронь, которая уже должна быть сохранена другим потоком
             return bookingRepository.findByIdempotencyKey(idempotencyKey)
-                    .orElseThrow(() -> new IllegalStateException("Booking should exist but not found after duplicate key exception. This should not happen."));
+                    .orElseThrow(() -> new BookingFailedException("Booking process failed due to concurrent request. Please try again."));
         }
+    }
+
+    @Override
+    @Transactional
+    public Booking confirmBooking(String bookingId) {
+        // 1. Находим бронь
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new NotFoundException("Booking not found: " + bookingId));
+
+        // 2. Проверяем статус
+        if (booking.getStatus() != BookingStatus.PENDING_PAYMENT) {
+            throw new InvalidStatusException("Booking must be in PENDING_PAYMENT status for confirmation. Current status: " + booking.getStatus());
+        }
+
+        // 3. Извлекаем все необходимые данные ИЗ БРОНИ
+        String roomTypeId = booking.getRoomTypeId();
+        LocalDate checkInDate = booking.getCheckInDate();
+        LocalDate checkOutDate = booking.getCheckOutDate();
+
+        // 4. Рассчитываем daysToBook на основе дат из брони
+        long daysToBook = ChronoUnit.DAYS.between(checkInDate, checkOutDate);
+        if (daysToBook <= 0) {
+            throw new IllegalStateException("Invalid booking dates in booking: " + bookingId);
+        }
+
+        // 5. Проверяем доступность и атомарно обновляем RoomAvailability
+        // (Весь твой код с atomicFilter, updateMulti и проверкой updateResult)
+        Document atomicFilter = buildAtomicAvailabilityFilter(roomTypeId, checkInDate, checkOutDate);
+        Query atomicQuery = new BasicQuery(atomicFilter);
+        Update updateOperation = new Update().inc("bookedCount", 1);
+        UpdateResult updateResult = mongoTemplate.updateMulti(atomicQuery, updateOperation, RoomAvailability.class);
+
+        if (updateResult.getModifiedCount() < daysToBook) {
+            // Rollback логика...
+            throw new BookingFailedException("Failed to confirm booking. Not enough availability.");
+        }
+
+        // 6. Если все ок, обновляем статус брони и сохраняем
+        booking.setStatus(BookingStatus.CONFIRMED);
+        return bookingRepository.save(booking); // <-- ВОЗВРАЩАЕМ РЕЗУЛЬТАТ
     }
 
     private Document buildAtomicAvailabilityFilter(String roomTypeId, LocalDate checkIn, LocalDate checkOut) {

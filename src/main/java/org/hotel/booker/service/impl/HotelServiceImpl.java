@@ -14,7 +14,6 @@ import org.hotel.booker.service.RoomAvailabilityService;
 import org.hotel.booker.service.exception.NotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.mongodb.core.query.TextCriteria;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,9 +55,7 @@ public class HotelServiceImpl implements HotelService {
 
     @Override
     public Page<Hotel> searchHotels(String query, Pageable pageable) {
-        TextCriteria textCriteria = TextCriteria.forDefaultLanguage().matchingAny(query);
-        // Возвращаем только АКТИВНЫЕ отели
-        return hotelRepository.findAllByStatusAnd(HotelStatus.ACTIVE, textCriteria, pageable);
+        return hotelRepository.findAllByStatusAndTextSearch(HotelStatus.ACTIVE, query, pageable);
     }
 
     @Override

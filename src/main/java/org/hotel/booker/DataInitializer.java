@@ -41,6 +41,7 @@ public class DataInitializer implements CommandLineRunner {
         hotel1.setName("Grand Hyatt");
         hotel1.setAddress("123 Luxury Ave, New York, NY");
         hotel1.setDescription("A premium hotel in the heart of the city.");
+        hotel1.setStatus(HotelStatus.ACTIVE);
         hotelRepository.save(hotel1);
         log.info("Создан отель: {}", hotel1.getName());
 
@@ -60,6 +61,7 @@ public class DataInitializer implements CommandLineRunner {
         hotel2.setName("Cozy Inn");
         hotel2.setAddress("45 Comfort St, San Francisco, CA");
         hotel2.setDescription("A charming and affordable inn.");
+        hotel2.setStatus(HotelStatus.ACTIVE);
         hotelRepository.save(hotel2);
         log.info("Создан отель: {}", hotel2.getName());
 

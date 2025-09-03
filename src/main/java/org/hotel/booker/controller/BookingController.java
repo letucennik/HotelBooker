@@ -2,8 +2,10 @@ package org.hotel.booker.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.hotel.booker.controller.dto.CreateBookingRequest;
+import org.hotel.booker.controller.dto.ErrorResponse;
 import org.hotel.booker.model.Booking;
 import org.hotel.booker.service.BookingService;
+import org.hotel.booker.service.exception.InvalidStatusException;
 import org.hotel.booker.service.exception.PermissionDeniedException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,7 +28,7 @@ public class BookingController {
     /**
      * Создает новое бронирование для текущего пользователя.
      *
-     * @param request DTO с данными для бронирования.
+     * @param DTO с данными для бронирования.
      * @return Ответ 201 Created с созданным бронированием.
      */
     @PostMapping
@@ -52,6 +54,13 @@ public class BookingController {
         );
 
         return new ResponseEntity<>(booking, HttpStatus.CREATED);
+    }
+
+    @PostMapping("/{bookingId}/simulate-payment")
+    public ResponseEntity<Booking> simulatePayment(@PathVariable String bookingId) {
+        // TODO: Добавить проверку прав! (что текущий пользователь - владелец брони)
+        Booking confirmedBooking = bookingService.confirmBooking(bookingId);
+        return ResponseEntity.ok(confirmedBooking);
     }
 
     /**
@@ -102,6 +111,11 @@ public class BookingController {
         return ResponseEntity.noContent().build();
     }
 
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    @ExceptionHandler(InvalidStatusException.class)
+    public ErrorResponse handleInvalidStatus(InvalidStatusException ex) {
+        return new ErrorResponse(ex.getMessage());
+    }
 
     /**
      * Вспомогательный метод-заглушка для имитации получения ID текущего пользователя.

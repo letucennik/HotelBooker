@@ -17,4 +17,6 @@ public interface BookingService {
     Page<Booking> findBookingsByUser(String userId, Pageable page);
 
     boolean isRoomTypeAvailable(String roomTypeId, LocalDate startDate, LocalDate endDate);
+
+    Booking confirmBooking(String bookingId);
 }
