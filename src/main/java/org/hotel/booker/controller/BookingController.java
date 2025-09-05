@@ -14,10 +14,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-/**
- * REST контроллер для управления бронированиями.
- * Все операции выполняются от лица аутентифицированного пользователя.
- */
 @RestController
 @RequestMapping("/api/v1/bookings")
 @RequiredArgsConstructor
