@@ -5,6 +5,7 @@ import org.hotel.booker.repository.BookingRepository;
 import org.hotel.booker.repository.HotelRepository;
 import org.hotel.booker.repository.RoomAvailabilityRepository;
 import org.hotel.booker.repository.RoomTypeRepository;
+import org.hotel.booker.service.exception.InvalidStatusException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +18,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @DataMongoTest
 @Import({BookingServiceImpl.class, RoomAvailabilityServiceImpl.class,})
@@ -84,6 +86,28 @@ public class BookingServiceImplIntegrationTest {
             assertEquals(1, availability.getBookedCount(),
                     "Booked count should be 1 for date: " + availability.getDate());
         }
+    }
+
+    @Test
+    void confirmBooking_shouldThrowInvalidStatusException_whenBookingIsNotPending() {
+        Hotel hotel1 = new Hotel();
+        hotel1.setName("Grand Hyatt");
+        hotel1.setAddress("123 Luxury Ave, New York, NY");
+        hotel1.setDescription("A premium hotel in the heart of the city.");
+        hotel1.setStatus(HotelStatus.ACTIVE);
+        hotelRepository.save(hotel1);
+        RoomType standardType = createRoomType(hotel1, "Standard Room", new BigDecimal("150.00"), 2);
+        roomAvailabilityService.createInitialAvailabilityForRoomType(standardType.getId(), standardType.getHotelId(), 3);
+
+        LocalDate today = LocalDate.now();
+        String uniqueIdempotencyKey = "test-key-" + System.currentTimeMillis();
+        Booking booking = bookingService.createBooking("user-123-mock", standardType.getId(), today.plusDays(10), today.plusDays(12), uniqueIdempotencyKey);
+
+        bookingService.confirmBooking(booking.getId());
+
+        assertThrows(InvalidStatusException.class, () -> {
+            bookingService.confirmBooking(booking.getId());
+        });
     }
 
     private RoomType createRoomType(Hotel hotel, String name, BigDecimal cost, int capacity) {
