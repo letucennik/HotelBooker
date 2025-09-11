@@ -36,12 +36,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         final String jwt = authHeader.substring(7);
 
         // 3. Извлекаем username из токена
-        final String username = jwtService.extractUsername(jwt);
+        final String userId = jwtService.extractUserId(jwt);
 
         // 4. Если username извлечен и пользователь еще не аутентифицирован в текущем контексте
-        if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+        if (userId != null && SecurityContextHolder.getContext().getAuthentication() == null) {
             // 5. Загружаем UserDetails из базы
-            UserDetails userDetails = this.userDetailsService.loadUserByUsername(username);
+            UserDetails userDetails = this.userDetailsService.loadUserByUsername(userId);
 
             // 6. Проверяем валидность токена
             if (jwtService.isTokenValid(jwt, userDetails)) {

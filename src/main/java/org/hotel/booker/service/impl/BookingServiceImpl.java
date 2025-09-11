@@ -45,7 +45,6 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public Booking createBooking(String userId, String roomTypeId, LocalDate checkInDate, LocalDate checkOutDate, String idempotencyKey) {
-        // 1. СНАЧАЛА пытаемся найти существующую бронь по ключу
         Optional<Booking> existingBooking = bookingRepository.findByIdempotencyKey(idempotencyKey);
         if (existingBooking.isPresent()) {
             return existingBooking.get();
@@ -69,12 +68,8 @@ public class BookingServiceImpl implements BookingService {
         booking.setFinalCost(roomType.getBaseCost().multiply(java.math.BigDecimal.valueOf(daysToBook)));
 
         try {
-            // Монго автоматически сгенерирует _id при вставке
             return mongoTemplate.insert(booking);
         } catch (DuplicateKeyException e) {
-            // Если вставка не удалась из-за дубликата ключа (idempotencyKey),
-            // значит, другой поток уже успел сохранить бронь с этим ключом.
-            // Ищем бронь, которая уже должна быть сохранена другим потоком
             return bookingRepository.findByIdempotencyKey(idempotencyKey)
                     .orElseThrow(() -> new BookingFailedException("Booking process failed due to concurrent request. Please try again."));
         }
@@ -82,10 +77,9 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     @Transactional
-    public Booking confirmBooking(String bookingId) {
+    public Booking confirmBooking(String bookingId, String currentUserId) {
         // 1. Находим бронь
-        Booking booking = bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new NotFoundException("Booking not found: " + bookingId));
+        Booking booking = getBookingById(bookingId, currentUserId);
 
         // 2. Проверяем статус
         if (booking.getStatus() != BookingStatus.PENDING_PAYMENT) {
@@ -135,12 +129,7 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public void cancelBooking(String bookingId, String userId) {
-        Booking booking = bookingRepository.findById(bookingId).orElseThrow(() -> new NotFoundException("Booking not found: " + bookingId));
-
-        if (!booking.getUserId().equals(userId)) {
-            throw new PermissionDeniedException("User does not have permission to cancel this booking.");
-        }
-
+        Booking booking = getBookingById(bookingId, userId);
         if (booking.getStatus() == BookingStatus.CANCELLED) {
             return;
         }
@@ -154,8 +143,15 @@ public class BookingServiceImpl implements BookingService {
     }
 
     @Override
-    public Booking getBookingById(String id) {
-        return bookingRepository.findById(id).orElseThrow(() -> new NotFoundException("Booking not found: " + id));
+    public Booking getBookingById(String bookingId, String currentUserId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new NotFoundException("Booking not found: " + bookingId));
+
+        if (!booking.getUserId().equals(currentUserId)) {
+            throw new PermissionDeniedException("You do not have permission to access this booking.");
+        }
+
+        return booking;
     }
 
     @Override

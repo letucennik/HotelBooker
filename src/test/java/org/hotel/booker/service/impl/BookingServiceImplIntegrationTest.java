@@ -72,11 +72,12 @@ public class BookingServiceImplIntegrationTest {
 
         LocalDate today = LocalDate.now();
         String uniqueIdempotencyKey = "test-key-" + System.currentTimeMillis();
+        String userId = "user-123-mock";
         Booking booking = bookingService.createBooking("user-123-mock", standardType.getId(), today.plusDays(10), today.plusDays(12), uniqueIdempotencyKey);
 
-        bookingService.confirmBooking(booking.getId());
+        bookingService.confirmBooking(booking.getId(), userId);
 
-        Booking checkBooking = bookingService.getBookingById(booking.getId());
+        Booking checkBooking = bookingService.getBookingById(booking.getId(), userId);
         assertEquals(BookingStatus.CONFIRMED, checkBooking.getStatus());
 
         List<RoomAvailability> availabilities = roomAvailabilityRepository
@@ -96,6 +97,7 @@ public class BookingServiceImplIntegrationTest {
         hotel1.setDescription("A premium hotel in the heart of the city.");
         hotel1.setStatus(HotelStatus.ACTIVE);
         hotelRepository.save(hotel1);
+        String userId = "user-123-mock";
         RoomType standardType = createRoomType(hotel1, "Standard Room", new BigDecimal("150.00"), 2);
         roomAvailabilityService.createInitialAvailabilityForRoomType(standardType.getId(), standardType.getHotelId(), 3);
 
@@ -103,10 +105,10 @@ public class BookingServiceImplIntegrationTest {
         String uniqueIdempotencyKey = "test-key-" + System.currentTimeMillis();
         Booking booking = bookingService.createBooking("user-123-mock", standardType.getId(), today.plusDays(10), today.plusDays(12), uniqueIdempotencyKey);
 
-        bookingService.confirmBooking(booking.getId());
+        bookingService.confirmBooking(booking.getId(), userId);
 
         assertThrows(InvalidStatusException.class, () -> {
-            bookingService.confirmBooking(booking.getId());
+            bookingService.confirmBooking(booking.getId(), userId);
         });
     }
 

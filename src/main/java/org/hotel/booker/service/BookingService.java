@@ -10,13 +10,13 @@ public interface BookingService {
 
     Booking createBooking(String userId, String roomTypeId, LocalDate checkInDate, LocalDate checkOutDate, String idempotencyKey);
 
-    void cancelBooking(String bookingId, String userId);
+    void cancelBooking(String bookingId, String currentUserId);
 
-    Booking getBookingById(String id);
+    Booking getBookingById(String bookingId, String currentUserId);
 
     Page<Booking> findBookingsByUser(String userId, Pageable page);
 
     boolean isRoomTypeAvailable(String roomTypeId, LocalDate startDate, LocalDate endDate);
 
-    Booking confirmBooking(String bookingId);
+    Booking confirmBooking(String bookingId, String currentUserId);
 }
