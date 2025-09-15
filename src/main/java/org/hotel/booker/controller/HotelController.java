@@ -1,11 +1,14 @@
 package org.hotel.booker.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.hotel.booker.controller.dto.ErrorResponse;
 import org.hotel.booker.model.Hotel;
 import org.hotel.booker.service.HotelService;
+import org.hotel.booker.service.exception.NotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -70,5 +73,11 @@ public class HotelController {
     public ResponseEntity<Void> deleteHotel(@PathVariable String id) {
         hotelService.deleteHotel(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    @ExceptionHandler(NotFoundException.class)
+    public ErrorResponse handleNotFoundException(NotFoundException ex) {
+        return new ErrorResponse(ex.getMessage());
     }
 }
