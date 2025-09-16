@@ -6,6 +6,7 @@ import org.hotel.booker.controller.dto.ErrorResponse;
 import org.hotel.booker.model.Booking;
 import org.hotel.booker.service.BookingService;
 import org.hotel.booker.service.exception.InvalidStatusException;
+import org.hotel.booker.service.exception.PermissionDeniedException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -71,6 +72,12 @@ public class BookingController {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     @ExceptionHandler(InvalidStatusException.class)
     public ErrorResponse handleInvalidStatus(InvalidStatusException ex) {
+        return new ErrorResponse(ex.getMessage());
+    }
+
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    @ExceptionHandler(PermissionDeniedException.class)
+    public ErrorResponse handlePermissionDeniedException(PermissionDeniedException ex) {
         return new ErrorResponse(ex.getMessage());
     }
 
