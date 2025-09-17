@@ -45,10 +45,17 @@ public class SecurityConfig {
                         // Разрешаем всем доступ к эндпоинтам аутентификации
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("api/v1/bookings/**").authenticated()
+                        .requestMatchers("/api/v1/hotels/*/room-types/*/availability").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/hotels/*/room-types/*/availability/check").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/hotels/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/hotels/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/hotels/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/hotels/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/hotels/*/rooms").permitAll() // Просмотр для всех
+                        .requestMatchers(HttpMethod.GET, "/api/v1/hotels/*/rooms/*").permitAll() // Просмотр конкретной комнаты
+                        .requestMatchers(HttpMethod.POST, "/api/v1/hotels/*/rooms").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/hotels/*/rooms/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/hotels/*/rooms/*").hasRole("ADMIN")
                         // Все остальные запросы требуют аутентификации
                         .anyRequest().authenticated()
                 )
