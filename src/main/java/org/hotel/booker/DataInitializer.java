@@ -5,15 +5,18 @@ import lombok.extern.slf4j.Slf4j;
 import org.hotel.booker.model.*;
 import org.hotel.booker.repository.BookingRepository;
 import org.hotel.booker.repository.HotelRepository;
+import org.hotel.booker.repository.UserRepository;
 import org.hotel.booker.service.BookingService;
 import org.hotel.booker.service.RoomService;
 import org.hotel.booker.service.RoomTypeService;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 @Component
 @Profile("dev") // Этот компонент будет активен только при профиле 'dev'
@@ -25,10 +28,23 @@ public class DataInitializer implements CommandLineRunner {
     private final RoomTypeService roomTypeService;
     private final RoomService roomService;
     private final BookingService bookingService;
-    private final BookingRepository bookingRepository; // Для создания бронирований для разных юзеров
+    private final BookingRepository bookingRepository;
+
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @Override
     public void run(String... args) throws Exception {
+        if (userRepository.findByUsername("admin").isEmpty()) {
+            User admin = new User();
+            admin.setUsername("admin");
+            admin.setEmail("admin@example.com");
+            admin.setPassword(passwordEncoder.encode("admin123")); // дефолтный пароль
+            admin.setRoles(List.of("ADMIN"));
+            userRepository.save(admin);
+            log.info("Создан админ-пользователь: admin / admin123");
+        }
+
         if (hotelRepository.count() > 0) {
             log.info("Данные уже существуют. Инициализация пропущена.");
             return;

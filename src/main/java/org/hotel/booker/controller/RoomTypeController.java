@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import javax.validation.Valid;
 import java.net.URI;
 import java.util.List;
 
@@ -32,7 +33,7 @@ public class RoomTypeController {
      * @return Ответ 201 Created с расположением и телом нового типа номера.
      */
     @PostMapping
-    public ResponseEntity<RoomType> createRoomTypeForHotel(@PathVariable String hotelId, @RequestBody RoomType roomType) {
+    public ResponseEntity<RoomType> createRoomTypeForHotel(@PathVariable String hotelId, @Valid @RequestBody RoomType roomType) {
         // Устанавливаем hotelId из пути, чтобы обеспечить консистентность данных.
         // Это защищает от ситуации, когда в пути один hotelId, а в теле запроса - другой.
         roomType.setHotelId(hotelId);
@@ -89,7 +90,7 @@ public class RoomTypeController {
     @PutMapping("/{roomTypeId}")
     public ResponseEntity<RoomType> updateRoomType(@PathVariable String hotelId,
                                                    @PathVariable String roomTypeId,
-                                                   @RequestBody RoomType roomTypeDetails) {
+                                                   @Valid @RequestBody RoomType roomTypeDetails) {
         // Убедимся, что при обновлении не меняется привязка к отелю
         roomTypeDetails.setHotelId(hotelId);
         RoomType updatedRoomType = roomTypeService.updateRoomType(roomTypeId, roomTypeDetails);

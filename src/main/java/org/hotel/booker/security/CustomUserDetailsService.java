@@ -29,7 +29,7 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .map(role -> new SimpleGrantedAuthority("ROLE_" + role)) // Добавляем префикс здесь
                 .collect(Collectors.toList());
         return new org.springframework.security.core.userdetails.User(
-                user.getId(),
+                user.getUsername(),
                 user.getPassword(),
                 authorities);
     }
