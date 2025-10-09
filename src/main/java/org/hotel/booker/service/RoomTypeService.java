@@ -9,11 +9,13 @@ public interface RoomTypeService {
 
     RoomType createRoomType(RoomType roomType);
 
+    Optional<RoomType> getRoomTypeByHotelAndId(String hotelId, String roomTypeId);
+
     Optional<RoomType> getRoomTypeById(String id);
 
     List<RoomType> getAllRoomTypes();
 
-    RoomType updateRoomType(String id, RoomType roomType);
+    RoomType updateRoomType(String hotelId, String roomTypeId, RoomType roomTypeDetails);
 
-    void deleteRoomType(String id);
+    void deleteRoomType(String hotelId, String roomTypeId);
 }

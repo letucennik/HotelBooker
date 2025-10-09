@@ -31,13 +31,22 @@ public class RoomTypeServiceImpl implements RoomTypeService {
     @Transactional
     public RoomType createRoomType(RoomType roomType) {
         RoomType savedRoomType = roomTypeRepository.save(roomType);
-        availabilityService.createInitialAvailabilityForRoomType(savedRoomType.getId(), savedRoomType.getHotelId(), 0);
+        availabilityService.createInitialAvailabilityForRoomType(
+                savedRoomType.getId(),
+                savedRoomType.getHotelId(),
+                0
+        );
         return savedRoomType;
     }
 
     @Override
     public Optional<RoomType> getRoomTypeById(String id) {
         return roomTypeRepository.findById(id);
+    }
+
+    public Optional<RoomType> getRoomTypeByHotelAndId(String hotelId, String roomTypeId) {
+        return roomTypeRepository.findById(roomTypeId)
+                .filter(rt -> rt.getHotelId().equals(hotelId));
     }
 
     @Override
@@ -47,24 +56,30 @@ public class RoomTypeServiceImpl implements RoomTypeService {
 
     @Override
     @Transactional
-    public RoomType updateRoomType(String id, RoomType roomTypeDetails) {
-        return roomTypeRepository.findById(id)
-                .map(roomType -> {
-                    roomType.setName(roomTypeDetails.getName());
-                    roomType.setBaseCost(roomTypeDetails.getBaseCost());
-                    roomType.setCapacity(roomTypeDetails.getCapacity());
-                    return roomTypeRepository.save(roomType);
+    public RoomType updateRoomType(String hotelId, String roomTypeId, RoomType roomTypeDetails) {
+        return roomTypeRepository.findById(roomTypeId)
+                .filter(rt -> rt.getHotelId().equals(hotelId)) // ✅ проверка принадлежности
+                .map(rt -> {
+                    rt.setName(roomTypeDetails.getName());
+                    rt.setBaseCost(roomTypeDetails.getBaseCost());
+                    rt.setCapacity(roomTypeDetails.getCapacity());
+                    return roomTypeRepository.save(rt);
                 })
                 .orElseThrow(() -> new NotFoundException(ROOM_TYPE_NOT_FOUND));
     }
 
     @Override
     @Transactional
-    public void deleteRoomType(String id) {
-        RoomType roomType = roomTypeRepository.findById(id).orElseThrow(() -> new NotFoundException(ROOM_TYPE_NOT_FOUND));
+    public void deleteRoomType(String hotelId, String roomTypeId) {
+        RoomType roomType = roomTypeRepository.findById(roomTypeId)
+                .filter(rt -> rt.getHotelId().equals(hotelId)) // ✅ проверка принадлежности
+                .orElseThrow(() -> new NotFoundException(ROOM_TYPE_NOT_FOUND));
+
         List<Room> roomsToDelete = roomRepository.findAllByRoomTypeId(roomType.getId());
         if (!roomsToDelete.isEmpty()) {
-            List<String> roomIdsToDelete = roomsToDelete.stream().map(Room::getId).toList();
+            List<String> roomIdsToDelete = roomsToDelete.stream()
+                    .map(Room::getId)
+                    .toList();
             bookingRepository.deleteAllByRoomIdIn(roomIdsToDelete);
             roomRepository.deleteAll(roomsToDelete);
         }

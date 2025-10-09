@@ -213,4 +213,104 @@ public class RoomTypeControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    @WithMockUser(username = "admin1", authorities = "ROLE_ADMIN")
+    void createRoomType_WithMismatchedHotelIdInBody_ShouldUsePathHotelId() throws Exception {
+        String fakeHotelId = "some-other-hotel-id";
+
+        String json = String.format("""
+                {
+                  "hotelId": "%s",
+                  "name": "Mismatched Room",
+                  "capacity": 2,
+                  "baseCost": 120.00
+                }
+                """, fakeHotelId);
+
+        mockMvc.perform(post("/api/v1/hotels/{hotelId}/room-types", hotelId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.hotelId", is(hotelId))) // ✅ берётся из path
+                .andExpect(jsonPath("$.name", is("Mismatched Room")));
+    }
+
+    @Test
+    @WithMockUser(username = "admin2", authorities = "ROLE_ADMIN")
+    void updateRoomType_WithMismatchedHotelIdInBody_ShouldUsePathHotelId() throws Exception {
+        String fakeHotelId = "wrong-hotel-id";
+
+        String json = String.format("""
+                {
+                  "hotelId": "%s",
+                  "name": "Fixed HotelId Room",
+                  "capacity": 3,
+                  "baseCost": 200.00
+                }
+                """, fakeHotelId);
+
+        mockMvc.perform(put("/api/v1/hotels/{hotelId}/room-types/{roomTypeId}", hotelId, roomTypeId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hotelId", is(hotelId))) // ✅ принудительно заменён
+                .andExpect(jsonPath("$.name", is("Fixed HotelId Room")));
+    }
+
+    @Test
+    void createRoomType_WithoutAuth_ShouldReturnUnauthorized() throws Exception {
+        String json = """
+                {
+                  "name": "Unauthorized Room",
+                  "capacity": 2,
+                  "baseCost": 100.00
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/hotels/{hotelId}/room-types", hotelId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isUnauthorized()); // ✅ 401
+    }
+
+    @Test
+    @WithMockUser(username = "user1", authorities = "ROLE_USER")
+    void getRoomTypesForHotel_WhenEmpty_ShouldReturnEmptyList() throws Exception {
+        // создаём новый отель без room types
+        Hotel emptyHotel = new Hotel();
+        emptyHotel.setName("Empty Hotel");
+        emptyHotel.setAddress("Nowhere");
+        emptyHotel.setStatus(HotelStatus.ACTIVE);
+        String emptyHotelId = hotelRepository.save(emptyHotel).getId();
+
+        // выполняем запрос
+        mockMvc.perform(get("/api/v1/hotels/{hotelId}/room-types", emptyHotelId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0))); // ✅ пустой массив
+    }
+
+    @Test
+    @WithMockUser(username = "user2", authorities = "ROLE_USER")
+    void getRoomTypeById_WhenBelongsToAnotherHotel_ShouldReturnNotFound() throws Exception {
+        // создаём "чужой" отель
+        Hotel otherHotel = new Hotel();
+        otherHotel.setName("Other Hotel");
+        otherHotel.setAddress("Somewhere else");
+        otherHotel.setStatus(HotelStatus.ACTIVE);
+        String otherHotelId = hotelRepository.save(otherHotel).getId();
+
+        // создаём roomType в другом отеле
+        RoomType foreignRoomType = new RoomType();
+        foreignRoomType.setHotelId(otherHotelId);
+        foreignRoomType.setName("Foreign Room");
+        foreignRoomType.setCapacity(2);
+        foreignRoomType.setBaseCost(new BigDecimal("50.00"));
+        String foreignRoomTypeId = roomTypeRepository.save(foreignRoomType).getId();
+
+        // пробуем получить его через "наш" hotelId
+        mockMvc.perform(get("/api/v1/hotels/{hotelId}/room-types/{roomTypeId}", hotelId, foreignRoomTypeId))
+                .andExpect(status().isNotFound()); // ✅ теперь правильно 404
+    }
+
+    
 }
