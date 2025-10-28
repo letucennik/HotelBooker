@@ -1,0 +1,25 @@
+version: "3.9"
+services:
+  mongo:
+    image: mongo:6
+    container_name: mongo
+    restart: always
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+
+  hotel-booker:
+    build: .
+    container_name: hotel-booker
+    depends_on:
+      - mongo
+    environment:
+      - SPRING_DATA_MONGODB_URI=mongodb://mongo:27017/hotelbooker
+      - JWT_SECRET=mySuperSecretKeyThatIsAtLeast256BitsLongAndVerySecure12345
+      - JWT_EXPIRATION=6000000
+    ports:
+      - "8080:8080"
+
+volumes:
+  mongo-data:

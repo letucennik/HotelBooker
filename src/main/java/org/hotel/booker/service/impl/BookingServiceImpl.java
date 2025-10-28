@@ -105,7 +105,12 @@ public class BookingServiceImpl implements BookingService {
         UpdateResult updateResult = mongoTemplate.updateMulti(atomicQuery, updateOperation, RoomAvailability.class);
 
         if (updateResult.getModifiedCount() < daysToBook) {
-            // Rollback логика...
+            if (updateResult.getModifiedCount() < daysToBook) {
+                Query rollbackQuery = new Query(Criteria.where("roomTypeId").is(roomTypeId)
+                        .and("date").gte(checkInDate).lt(checkOutDate));
+                mongoTemplate.updateMulti(rollbackQuery, new Update().inc("bookedCount", -1), RoomAvailability.class);
+                throw new BookingFailedException("Failed to confirm booking. Not enough availability.");
+            }
             throw new BookingFailedException("Failed to confirm booking. Not enough availability.");
         }
 

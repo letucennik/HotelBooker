@@ -44,7 +44,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Разрешаем всем доступ к эндпоинтам аутентификации
                         .requestMatchers("/api/auth/**").permitAll()
-                        .requestMatchers("api/v1/bookings/**").authenticated()
+                        .requestMatchers("/api/v1/bookings/**").authenticated()
                         .requestMatchers("/api/v1/hotels/*/room-types/*/availability").hasRole("ADMIN")
                         .requestMatchers("/api/v1/hotels/*/room-types/*/availability/check").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/hotels/**").permitAll()
