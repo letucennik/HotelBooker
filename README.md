@@ -10,25 +10,21 @@ with **Docker Compose** for easy deployment.
 ### 1️⃣ Clone the repository
 
 ```bash
-git clone https://github.com/<your-username>/hotel-booker.git
+git clone https://github.com/letucennik/hotel-booker.git
 cd hotel-booker
 2️⃣ Build and start the containers
-bash
-Копировать код
 docker compose up --build
 Once the build completes, the application will be available at:
 👉 http://localhost:8080
 
 🧩 Tech Stack
-Layer	Technologies
 Language	Java 17
 Framework	Spring Boot 3 (Web, Data MongoDB, Security, Validation)
 Database	MongoDB
 Security	Spring Security, JWT
 Build tool	Maven
-Containerization	Docker, Docker Compose
+Containerization	Docker
 Testing	JUnit 5, Mockito
-Others	Lombok, Actuator, Springdoc OpenAPI (optional Swagger UI)
 
 🧠 Core Features
 🏨 Hotel Management — create, update, and manage hotels and rooms
@@ -44,8 +40,6 @@ Others	Lombok, Actuator, Springdoc OpenAPI (optional Swagger UI)
 🧱 Dockerized Deployment — all services run in isolated containers
 
 🗂️ Project Structure
-css
-Копировать код
 src/
  ├─ main/
  │   ├─ java/org/hotel/booker/
@@ -62,9 +56,6 @@ src/
 🔐 Authentication
 🔸 Register
 POST /api/auth/register
-
-json
-Копировать код
 {
   "username": "user1",
   "password": "password123",
@@ -74,22 +65,16 @@ json
 POST /api/auth/login
 
 → Returns JWT token:
-
-json
-Копировать код
 {
   "token": "eyJhbGciOiJIUzI1NiJ9..."
 }
 Use this token for all authorized endpoints:
-
-makefile
-Копировать код
 Authorization: Bearer <token>
+
+
 🧱 Docker Setup
 Your docker-compose.yml runs both the API and MongoDB:
 
-yaml
-Копировать код
 version: "3.9"
 services:
   mongo:
@@ -113,10 +98,8 @@ services:
 volumes:
   mongo-data:
 Run everything:
-
-bash
-Копировать код
 docker compose up --build
+
 📘 Example API Endpoints
 Method	Endpoint	Description
 POST	/api/auth/register	Register new user
@@ -128,35 +111,14 @@ GET	/api/v1/hotels/{hotelId}/room-types	List room types
 GET	/api/v1/hotels/{hotelId}/rooms	List rooms in hotel
 
 🧪 Running Tests
-bash
-Копировать код
 mvn test
-All service-level tests are implemented with Mockito and cover key business logic:
-
-BookingServiceImplTest
-
-HotelServiceImplTest
-
-RoomServiceImplTest
-
-RoomTypeServiceImplTest
-
-RoomAvailabilityServiceImplTest
 
 🐳 Building the Docker Image
 If you want to build the image manually:
 
-bash
-Копировать код
 mvn clean package -DskipTests
 docker build -t hotel-booker .
 docker run -p 8080:8080 hotel-booker
-📈 Optional Enhancements
-Add Swagger UI via springdoc-openapi-starter-webmvc-ui
-
-Deploy to Render / Railway / AWS ECS / Azure
-
-Add CI pipeline with GitHub Actions
 
 
 
