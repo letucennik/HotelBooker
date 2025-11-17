@@ -119,10 +119,3 @@ If you want to build the image manually:
 mvn clean package -DskipTests
 docker build -t hotel-booker .
 docker run -p 8080:8080 hotel-booker
-
-
-
-
-
-
-
